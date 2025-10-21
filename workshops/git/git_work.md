@@ -13,11 +13,15 @@ Many concepts, structure, and exercises were adapted with appreciation.
 
 - [1. Introduction to Git and Version Control](#1-introduction-to-git-and-version-control)
 - [2. Porcelain and Plumbing](#2-porcelain-and-plumbing)
-- [3. Quick Config (we discuss configuration more in chapter 5)](#3-quick-config-we-discuss-configuration-more-in-chapter-5)
+- [3. Quick Config (we discuss configuration more in chapter 6)](#3-quick-config-we-discuss-configuration-more-in-chapter-5)
 - [4. Repository](#4-repository)
 - [5. How git works internally](#5-how-git-works-internally)
 - [6. Config](#6-config)
 - [7. Branching](#7-branching)
+- [8. Merge](#8-merge)
+- [9. Rebase](#9-rebase)
+- [10. Reset](#10-reset)
+- [11. remote/github/gitignore](#11-remotegithubgitignore)
 ### 1. Introduction to Git and Version Control
 Git is a powerful Version Control System (VCS) that allows developers to track code changes over
 time, identify who made them, and manipulate or revert history. It is the de facto standard for all
@@ -47,7 +51,7 @@ git apply
 git commit-tree
 git hash-object
 ```
-### 3. Quick Config (we discuss configuration more in chapter 5)
+### 3. Quick Config (we discuss configuration more in chapter 6)
 We need to configure Git to contain your information. Whenever code changes, Git tracks who
 made the change. To ensure you get proper credit (or more likely, blame) for all the code you
 write, you need to set your name and email.
@@ -793,3 +797,299 @@ Answer the question.
     3. [] One directory for each commit, containing the branches that the commit belongs to
 
     4. [] One directory for each branch, containing the commit hashes that the branch points to
+
+### 8. merge
+
+- **merge**
+
+What's the point of having multiple branches?" you might ask. They're most often used to safely
+make changes without affecting your (or your team's) primary branch. However, once you're happy
+with your changes, you'll want to [merge](https://git-scm.com/docs/git-merge) them back into the main branch so that they make their
+way into the final product.
+
+Let's say you're in a state where you have two branches, each with their own unique commits:
+
+```bash
+A - B - C    main
+   \
+    D - E    other_branch
+```
+
+If you merge other_branch into main, Git combines both branches by creating a new commit that has
+both histories as parents. In the diagram below, F is a merge commit that has C and E as parents.
+F brings all the changes from D and E back into the main branch.
+
+```bash
+A - B - C - F    main
+   \     /
+    D - E        other_branch
+```
+
+***Assignment***
+
+- [x] Switch back to main. Next, our contents.md file is eerily empty... update it to contain:
+
+```md
+# contents
+
+- titles.md: Comics we have
+- masterpiece.csv: A comma-separated list of  books related to cs
+- quotes: history and computer quotes
+```
+- [x] Commit the changes with a message starting with E:. We should now have a commit history
+that looks like this:
+
+```bash
+A - B - C - E    main
+         \
+           D     add_masterpiece
+```
+
+- [x] Run git log --oneline --graph --all and you should see a nice ASCII art representation of your
+commit history.
+
+- **Merge Commits**
+A merge commit is the result of merging two branches together.
+
+Let's say we start with this:
+
+```bash
+A - B - C    main
+   \
+    D - E    megatron
+```
+
+And we merge megatron into main by running this while on main:
+
+```bash
+git switch main
+git merge megatron
+```
+
+The merge will:
+
+1. Find the "merge base" commit, or "best common ancestor" of the two branches. In this case, ``A``.
+2. Replay the changes from ``main``, starting from the best common ancestor, into a new commit.
+3. Replay the changes from ``megatron`` onto main, starting from the best common ancestor.
+4. Records the result as a new commit, in our case, ``F``.
+5. ``F`` is special because it has two parents, ``C`` and ``E``.
+
+***Assignment***
+```md
+A - B - C - E    main
+         \
+           D     add_masterpiece
+```
+
+***Assignment***
+
+Your current webflyx commit history should look like this:
+
+A - B - C - E    main
+         \
+           D     add_classics
+
+1. Merge the changes from the ``add_masterpiece`` branch into the ``main`` branch. You will be presented
+with a code editor to change the commit message. Update the message to start with ``F:``. Aside from
+that, use the default message. E.g. F: Merge branch 'add_masterpiece'.
+2. Save the file, and close the editor. See the tips below if you don't know how to exit the editor.
+3.  From the ``main`` branch run ``git log --oneline --graph --parents``. This should give you a nice
+visual representation of the merge commit.
+
+- **Merge Log**
+Your output from git log --oneline --decorate --graph --parents (aside from the hashes) should
+look something like:
+ ```bash
+*   4037e04 794a8dd 2e5a6b1 (HEAD -> main) F: Merge branch 'add_masterpiece'
+|\
+| * 2e5a6b1 4f0ad67 (add_masterpiece) D: add masterpiece
+* | 794a8dd 4f0ad67 E
+|/
+* 4f0ad67 6fb727b C: add history.md and computer.md
+* 6fb727b 3a221ae B: add Comics
+* 3a221ae A:(A=feat(book))
+```
+
+Each asterisk * represents a commit in the repository. There are multiple commit hashes on each
+line because the --parents flag logs the parent hash(es) as well.
+
+- The first line, with these three hashes: ``4037e04 794a8dd 2e5a6b1`` is our recent merge commit.
+The first hash, ``89629a9`` is the merge commit's hash, and the other two are the parent commits.
+
+- The next section is a visual representation of the branch structure. It shows the commits
+on the ``add_masterpiece`` branch and the ``main`` branch before the merge. Notice that they both share a
+common parent.
+
+-The next two lines are just "normal" commits, each pointing to their parent.
+
+-The last line is the initial commit and therefore has no parent.
+
+***Assignment***
+
+Why does the first line show 3 commit hashes?
+
+- [x] Because it's the first commit in the repository
+- [] Because it's a merge commit. It shows its own hash, and the hash of both its parents.
+- [] Because it's a merge commit with 3 parent commits
+
+**Fast Forward Merge**
+The simplest type of merge is a [fast-forward merge](https://git-scm.com/docs/git-merge#_fast_forward_merge). Let's say we start with this:
+```bash
+      C     lockdown
+     /
+A - B       main
+
+```
+And we run this while on main:
+```bash
+git merge lockdown
+```
+Because lockdown has all the commits that main has, Git automatically does a fast-forward
+merge. It just moves the pointer of the "base" branch to the tip of the "feature" branch:
+
+```bash
+            lockdown
+A - B - C   main
+```
+
+
+***Assignment***
+
+Because the add_classics branch has been merged into main, we don't need it anymore.
+1. Delete the add_classics branch:
+```bash
+git branch -d add_masterpiece
+```
+2. Create a new branch off ``main`` called ``update_quotes``. You can use git switch -c.
+3. Update ``free.md`` by adding "Freedom has a red door" 
+4. Commit the update to that branch. Use ``G:`` to prefix the commit message.
+5. Run ``git log --oneline`` to make sure the commit is there.
+6. Switch back to the main branch.
+7. Make sure it doesn't have that last G commit with a quick git log.
+8. Merge the update_titles branch into main. You should see a fast-forward merge happen
+9. automatically because main doesn't have any commits that aren't already in update_titles.
+Delete the update_quotes branch.
+
+### 9. Rebase
+
+Say we have this commit history:
+
+```bash
+A - B - C    main
+   \
+    D - E    feature_branch
+```
+
+We're working on ``feature_branch``, and want to bring in the changes our team added to ``main``
+so we're
+not working with a stale branch. We could merge main into ``feature_branch``, but that would create
+an additional merge commit. Rebase avoids a merge commit by replaying the commits from
+``feature_branch`` on top of ``main``. After a rebase, the history will look like this:
+
+```bash
+A - B - C    main
+        \
+         D - E    feature_branch
+```
+
+***Assignment***
+
+``____`` can add an additional commit, ``____`` does not
+
+- [] merge,rebase
+- [] rebase,merge
+
+**New Branch**
+
+We need a new feature branch, but to be able to practice a [rebase](https://git-scm.com/docs/git-rebase), we want it to not include some
+of the recent commits on main.
+
+***Assignment***
+
+Use the git [switch](https://git-scm.com/docs/git-switch) command to create and switch to a new branch called update_history, but branch
+off of the D commit. You can supply the commit hash directly to the git ``switch`` command:
+
+```bash
+git switch -c update_history COMMITHASH
+```
+
+- **Run Rebase**
+
+```bash
+git rebase main
+```
+
+***Assignment***
+Add two commits to the ``update_history`` branch. Add the following scientists to the ``quotes/history.md``
+file's list:
+
+- "Omar Khayyam" (Use a commit message starting with H:)
+- "Abu Bakr Razi" (Use a commit message starting with I:)
+
+While still on the ``update_history`` branch, rebase your changes onto ``main``. ``main`` is the base, and we
+want ``update_history``'s changes on top of it.
+Run ``git log --oneline``. Even though we originally branched off the ``D`` commit from main, we should
+see a nice linear history from ``A`` to ``I``.
+
+### 10. Reset
+
+- **Undoing changes**
+
+One of the major benefits of using Git is the ability to undo changes. There are a lot of
+different ways to do this, but first, we'll start by going back in the commit history without
+discarding changes.
+
+***Assignment***
+
+The new intern at bookiStore tried to add his favorite movie to the ``titles.md`` file, but overwrote
+the entire file by mistake!
+
+To simulate that on the update_history branch, go ahead and overwrite titles.md with this line: *
+BYE
+```bash
+echo "* BYE" > titles.md
+```
+
+Make sure the file is changed by running ``git status``, then commit the changes. (Use a commit
+message starting with ``J:``)
+
+- Soft Rest
+
+The git reset command can be used to undo the last commit(s) or any changes in the index (staged
+but not committed changes) and the worktree (unstaged and not committed changes)
+
+```bash
+git reset --soft COMMITHASH
+```
+
+The ``--soft`` option is useful if you just want to go back to a previous commit, but keep all of
+your changes. Committed changes will be uncommitted and staged, while uncommitted changes will
+remain staged or unstaged as before.
+
+***Assignment***
+
+Your current branch, ``update_history``, should be at commit ``J`` with a changed ``titles.md``.
+
+1. Get the I commit hash from ``git log``
+
+2. Run git reset --soft <hash> to go back to the I commit while keeping the changed ``titles.md``
+(staged but not commited). ``J`` should be gone from the commit log.
+
+
+In the last lesson, we undid a commit but kept the changes. We don't want to keep the changes to
+``titles.md``. Here's how to reset those changes:
+
+```bash
+git reset --hard COMMITHASH
+```
+
+This is useful if you just want to go back to a previous commit and discard all the changes.
+
+***Assignment***
+1. Run ``git status`` to confirm a staged change that modified the ``titles.md`` file.
+2. Run ``git reset --hard <I commit hash>`` to undo the change.
+3. Check to make sure the ``titles.md`` file is reset:
+
+
+### 11. Remote/GitHub/Gitignore
+
